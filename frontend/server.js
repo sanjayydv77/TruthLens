@@ -21,6 +21,15 @@ const MIME_TYPES = {
   '.webp': 'image/webp',
 };
 
+function getCacheControl(urlPath, ext) {
+  if (urlPath.startsWith('/assets/')) return 'public, max-age=31536000, immutable';
+  if (ext === '.html') return 'no-cache';
+  if (['.jpg', '.jpeg', '.png', '.webp', '.svg', '.ico', '.mp4'].includes(ext)) {
+    return 'public, max-age=86400';
+  }
+  return 'public, max-age=3600';
+}
+
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
   const safePath = path.normalize(urlPath).replace(/^(\.\.[/\\])+/, '');
@@ -32,31 +41,42 @@ const server = http.createServer((req, res) => {
 
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+  const cacheControl = getCacheControl(urlPath, ext);
   const stat = fs.statSync(filePath);
 
-  // Support byte-range requests for HD video streaming (intro-video.mp4)
   const range = req.headers.range;
   if (range && ext === '.mp4') {
     const parts = range.replace(/bytes=/, '').split('-');
-    const start = parseInt(parts[0], 10);
-    const end = parts[1] ? parseInt(parts[1], 10) : stat.size - 1;
-    const chunkSize = end - start + 1;
+    const start = Math.max(0, parseInt(parts[0], 10) || 0);
+    const end = parts[1] ? Math.min(stat.size - 1, parseInt(parts[1], 10)) : stat.size - 1;
+    const chunkSize = Math.max(0, end - start + 1);
 
     res.writeHead(206, {
       'Content-Range': `bytes ${start}-${end}/${stat.size}`,
       'Accept-Ranges': 'bytes',
       'Content-Length': chunkSize,
       'Content-Type': contentType,
+      'Cache-Control': cacheControl,
     });
-    fs.createReadStream(filePath, { start, end }).pipe(res);
+    if (req.method === 'HEAD') return res.end();
+    const stream = fs.createReadStream(filePath, { start, end });
+    stream.on('error', () => res.destroy());
+    stream.pipe(res);
     return;
   }
 
-  res.writeHead(200, {
+  const headers = {
     'Content-Type': contentType,
     'Content-Length': stat.size,
-  });
-  fs.createReadStream(filePath).pipe(res);
+    'Cache-Control': cacheControl,
+  };
+  if (ext === '.mp4') headers['Accept-Ranges'] = 'bytes';
+
+  res.writeHead(200, headers);
+  if (req.method === 'HEAD') return res.end();
+  const stream = fs.createReadStream(filePath);
+  stream.on('error', () => res.destroy());
+  stream.pipe(res);
 });
 
 server.listen(port, '0.0.0.0', () => {

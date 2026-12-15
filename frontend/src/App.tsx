@@ -258,6 +258,8 @@ export default function App() {
             src="/hero-lens.jpg"
             alt=""
             aria-hidden="true"
+            loading="eager"
+            decoding="async"
             className="absolute inset-0 w-full h-full object-cover object-right opacity-85 dark:opacity-25 pointer-events-none select-none"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#F8F9FB] via-[#F8F9FB]/92 to-transparent dark:from-[#0D0E11] dark:via-[#0D0E11]/90 dark:to-[#0D0E11]/40 pointer-events-none" />
@@ -413,6 +415,8 @@ export default function App() {
           src="/footer-aperture.jpg"
           alt=""
           aria-hidden="true"
+          loading="lazy"
+          decoding="async"
           className="absolute inset-0 w-full h-full object-cover object-right opacity-75 dark:opacity-20 pointer-events-none select-none"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-[#FFFFFF]/95 via-[#FFFFFF]/88 to-[#FFFFFF]/55 dark:from-[#14161A]/95 dark:via-[#14161A]/88 dark:to-[#14161A]/65 pointer-events-none" />
